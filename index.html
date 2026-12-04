@@ -1,0 +1,148 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOHAMMED WORLD</title>
+<style>
+body{margin:0;background:#10182d;color:white;font-family:Arial;text-align:center}
+header{padding:20px;background:#192b4c}
+h1{color:#38d9ff}
+button,input{padding:12px;margin:6px;border:0;border-radius:10px}
+button{background:#24c6ed;font-weight:bold;cursor:pointer}
+#game{display:none}
+canvas{background:linear-gradient(#78caff 55%,#55a64e 55%);width:95%;height:65vh;border-radius:15px}
+</style>
+</head>
+<body>
+<header>
+<h1>🌍 MOHAMMED WORLD</h1>
+<p>عالم المغامرات والأصدقاء</p>
+</header>
+
+<div id="menu">
+<h2>اختر الماب</h2>
+<button onclick="join('سراب')">🏜️ سراب</button>
+<button onclick="join('وين فهد')">🔎 وين فهد</button>
+<button onclick="join('باركور')">🟪 باركور</button>
+<br>
+<input id="name" placeholder="اسمك">
+<input id="room" placeholder="رمز السيرفر مثل FAHD99">
+<br>
+<button onclick="connect()">🌐 دخول أونلاين</button>
+<p id="status">غير متصل</p>
+</div>
+
+<div id="game">
+<h2 id="map">الماب</h2>
+<canvas id="screen" width="900" height="500"></canvas>
+<p>تحرك بالأسهم أو WASD</p>
+<button onclick="back()">القائمة</button>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+let socket=null;
+let mapName='سراب',x=450,y=350,players={};
+
+function join(m){
+ mapName=m;
+ document.getElementById('menu').style.display='none';
+ document.getElementById('game').style.display='block';
+ document.getElementById('map').textContent='🌍 '+m;
+ draw();
+}
+
+function connect(){
+ if(typeof io==='undefined'){
+  document.getElementById('status').textContent='الخادم غير متصل بعد';
+  return;
+ }
+ socket=io();
+ socket.on('connect',()=>{
+  document.getElementById('status').textContent='🟢 متصل!';
+  socket.emit('joinRoom',{
+   roomCode:document.getElementById('room').value||'FAHD99',
+   name:document.getElementById('name').value||'لاعب',
+   skin:'#28b9ed'
+  });
+ });
+ socket.on('joined',data=>{
+  players={};
+  data.players.forEach(p=>players[p.id]=p);
+ });
+ socket.on('playerJoined',p=>players[p.id]=p);
+ socket.on('playerMoved',p=>{
+  if(players[p.id])Object.assign(players[p.id],p);
+ });
+ socket.on('playerLeft',id=>delete players[id]);
+}
+
+function draw(){
+ let c=document.getElementById('screen').getContext('2d');
+ c.clearRect(0,0,900,500);
+ c.fillStyle='#318d45';
+ c.fillRect(0,275,900,225);
+
+ if(mapName==='باركور'){
+  for(let i=0;i<8;i++){
+   c.fillStyle=['#ad56ff','#27d9ef','#ff5ba9'][i%3];
+   c.fillRect(100+i*95,350-(i%3)*65,65,18);
+  }
+ }
+
+ c.fillStyle='#28b9ed';
+ c.fillRect(x-15,y-35,30,40);
+ c.fillStyle='white';
+ c.beginPath();
+ c.arc(x,y-45,13,0,7);
+ c.fill();
+
+ for(let id in players){
+  let p=players[id];
+  if(id===socket?.id)continue;
+  c.fillStyle=p.skin||'#ff65b5';
+  c.fillRect(450+(p.x||0)*2-15,350-35,30,40);
+ }
+}
+
+let keys={};
+onkeydown=e=>{
+ keys[e.key.toLowerCase()]=true;
+};
+onkeyup=e=>{
+ keys[e.key.toLowerCase()]=false;
+};
+
+function tick(){
+ if(document.getElementById('game').style.display==='block'){
+  if(keys.arrowleft||keys.a)x-=4;
+  if(keys.arrowright||keys.d)x+=4;
+  if(keys.arrowup||keys.w)y-=4;
+  if(keys.arrowdown||keys.s)y+=4;
+
+  x=Math.max(15,Math.min(885,x));
+  y=Math.max(60,Math.min(460,y));
+
+  if(socket?.connected){
+   socket.emit('move',{
+    x:(x-450)/2,
+    y:0,
+    z:(y-350)/2
+   });
+  }
+  draw();
+ }
+ requestAnimationFrame(tick);
+}
+
+tick();
+
+function back(){
+ document.getElementById('game').style.display='none';
+ document.getElementById('menu').style.display='block';
+}
+</script>
+</body>
+</html>
